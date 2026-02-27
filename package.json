@@ -1,0 +1,14 @@
+{
+  "name": "window_calculate",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "dev": "http-server -p 5173 -c-1 .",
+    "build": "node scripts/build-pages.mjs",
+    "preview": "http-server -p 4173 -c-1 dist"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}
+

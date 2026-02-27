@@ -9,10 +9,10 @@
   <link rel="stylesheet" href="assets/css/bulma.min.css">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body>
+<body class="ivan-calc">
 
 <script src="assets/js/vue.js"></script>
-<section class="ivan-calc section" id="calc" v-if="ready===true">
+<section class="section" id="calc" v-if="ready===true" v-cloak>
   <div class="container">
     <!-- Заголовок -->
     <p class="c__subtitle">
@@ -30,14 +30,19 @@
       <div v-for="elConfiguration in settings.configurations"
            :class="['column c__card', currentOrder.configuration.name===elConfiguration.name ? 'c__card_active' : '']"
            @click="currentOrder.setConfiguration(elConfiguration)">
-        <img :src="elConfiguration.images['0'.repeat(elConfiguration.sashesCount)]" :alt="elConfiguration.name">
+        <div class="c__card-inner">
+          <div class="c__card-preview" v-html="getConfigurationPreviewSvg(elConfiguration)"></div>
+          <div class="c__card-name">
+            {{ elConfiguration.name }}
+          </div>
+        </div>
       </div>
     </div>
 
     <div class="columns is-flex-fullhd">
       <!-- Выбранная конфигурация -->
       <div class="column is-full-mobile is-5-fullhd c__img-conf">
-        <img :src="currentOrder.image" alt="Выбранная конфигурация">
+        <div class="c__preview c__preview--large" v-html="getOrderPreviewSvg(currentOrder)"></div>
       </div>
 
       <!-- Параметры окна -->

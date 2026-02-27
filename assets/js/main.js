@@ -7,6 +7,157 @@ objectClone = function objectClone(obj) {
   return JSON.parse(JSON.stringify(obj))
 }
 
+openingTypeNameToCode = function openingTypeNameToCode(openingTypeName) {
+  switch (openingTypeName) {
+    case "Глухая":
+      return "0"
+    case "Поворотная":
+      return "1"
+    case "Поворотно-откидная":
+      return "2"
+    default:
+      return "0"
+  }
+}
+
+buildPreviewSvg = function buildPreviewSvg({type, sashesCount, sashCodes, variant}) {
+  const n = Math.max(1, parseInt(sashesCount || 1, 10))
+  const codes = (sashCodes || "").padEnd(n, "0").slice(0, n).split("")
+
+  const vbW = 420
+  const vbH = 320
+  const outer = {x: 14, y: 14, w: 392, h: 292, r: 18}
+  const inner = {x: 30, y: 30, w: 360, h: 260, r: 14}
+
+  const isCard = variant === "card"
+  const frameStroke = isCard ? "rgba(40, 50, 60, 0.25)" : "rgba(40, 50, 60, 0.22)"
+
+  const defs = `
+    <defs>
+      <linearGradient id="frameGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f8fafc"/>
+        <stop offset="0.5" stop-color="#e6edf5"/>
+        <stop offset="1" stop-color="#cfd9e6"/>
+      </linearGradient>
+      <linearGradient id="glassGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#dff7ff"/>
+        <stop offset="0.55" stop-color="#a6e9ff"/>
+        <stop offset="1" stop-color="#78d5ff"/>
+      </linearGradient>
+      <linearGradient id="glassShine" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="rgba(255,255,255,0.75)"/>
+        <stop offset="0.35" stop-color="rgba(255,255,255,0.10)"/>
+        <stop offset="1" stop-color="rgba(255,255,255,0)"/>
+      </linearGradient>
+      <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="rgba(15, 23, 42, 0.25)"/>
+      </filter>
+    </defs>
+  `
+
+  const base = []
+  base.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" role="img" aria-label="Превью конфигурации">`)
+  base.push(defs)
+  base.push(`<g filter="url(#softShadow)">`)
+  base.push(`<rect x="${outer.x}" y="${outer.y}" width="${outer.w}" height="${outer.h}" rx="${outer.r}" fill="url(#frameGrad)" stroke="${frameStroke}" stroke-width="2"/>`)
+  base.push(`<rect x="${inner.x}" y="${inner.y}" width="${inner.w}" height="${inner.h}" rx="${inner.r}" fill="rgba(255,255,255,0.65)"/>`)
+
+  const addSash = ({x, y, w, h, code, i, total, hingeSide}) => {
+    const sash = []
+    const pad = 8
+    const sashFrame = {x: x + 3, y: y + 3, w: w - 6, h: h - 6, r: 12}
+    const glass = {x: sashFrame.x + pad, y: sashFrame.y + pad, w: sashFrame.w - pad * 2, h: sashFrame.h - pad * 2, r: 10}
+
+    sash.push(`<rect x="${sashFrame.x}" y="${sashFrame.y}" width="${sashFrame.w}" height="${sashFrame.h}" rx="${sashFrame.r}" fill="#e9eef5" stroke="rgba(45, 55, 72, 0.18)"/>`)
+    sash.push(`<rect x="${glass.x}" y="${glass.y}" width="${glass.w}" height="${glass.h}" rx="${glass.r}" fill="url(#glassGrad)" stroke="rgba(12, 74, 110, 0.14)"/>`)
+    sash.push(`<path d="M ${glass.x} ${glass.y} L ${glass.x + glass.w} ${glass.y} L ${glass.x + glass.w} ${glass.y + glass.h}"
+      fill="none" stroke="url(#glassShine)" stroke-width="18" stroke-linecap="round" opacity="0.85"/>`)
+
+    if (code !== "0") {
+      const handleSide = hingeSide === "left" ? "right" : "left"
+      const hx = handleSide === "left" ? (glass.x + 10) : (glass.x + glass.w - 14)
+      const hy = glass.y + glass.h / 2 - 10
+      sash.push(`<rect x="${hx}" y="${hy}" width="6" height="20" rx="3" fill="rgba(71, 85, 105, 0.85)"/>`)
+      sash.push(`<rect x="${hx - 3}" y="${hy + 6}" width="12" height="8" rx="4" fill="rgba(148, 163, 184, 0.95)"/>`)
+
+      const hingeX = hingeSide === "left" ? sashFrame.x : (sashFrame.x + sashFrame.w)
+      const openX = hingeSide === "left" ? (sashFrame.x + sashFrame.w) : sashFrame.x
+      const top = sashFrame.y + 10
+      const bottom = sashFrame.y + sashFrame.h - 10
+      const mid = sashFrame.y + sashFrame.h / 2
+
+      if (code === "1" || code === "2") {
+        sash.push(`<path d="M ${hingeX} ${top} L ${openX} ${mid} L ${hingeX} ${bottom}"
+          fill="none" stroke="rgba(249, 115, 22, 0.55)" stroke-width="3" stroke-linecap="round"/>`)
+      }
+      if (code === "2") {
+        sash.push(`<path d="M ${sashFrame.x + 16} ${sashFrame.y + 12} L ${sashFrame.x + sashFrame.w - 16} ${sashFrame.y + 30}"
+          fill="none" stroke="rgba(56, 189, 248, 0.55)" stroke-width="3" stroke-linecap="round"/>`)
+      }
+    }
+
+    return sash.join("")
+  }
+
+  if (type === "balcony") {
+    const splitX = inner.x + Math.round(inner.w * 0.46)
+    base.push(`<line x1="${splitX}" y1="${inner.y}" x2="${splitX}" y2="${inner.y + inner.h}" stroke="rgba(45, 55, 72, 0.18)" stroke-width="6" stroke-linecap="round"/>`)
+
+    // door (left)
+    const door = {x: inner.x + 4, y: inner.y + 4, w: (splitX - inner.x) - 8, h: inner.h - 8}
+    base.push(`<rect x="${door.x}" y="${door.y}" width="${door.w}" height="${door.h}" rx="14" fill="#e9eef5" stroke="rgba(45, 55, 72, 0.18)"/>`)
+    const doorGlass = {x: door.x + 12, y: door.y + 18, w: door.w - 24, h: door.h - 36}
+    base.push(`<rect x="${doorGlass.x}" y="${doorGlass.y}" width="${doorGlass.w}" height="${doorGlass.h}" rx="12" fill="url(#glassGrad)" stroke="rgba(12, 74, 110, 0.14)"/>`)
+    base.push(`<rect x="${door.x + door.w - 18}" y="${door.y + door.h / 2 - 14}" width="6" height="28" rx="3" fill="rgba(71, 85, 105, 0.9)"/>`)
+    base.push(`<path d="M ${door.x + 6} ${door.y + 18} L ${door.x + door.w - 8} ${door.y + door.h / 2} L ${door.x + 6} ${door.y + door.h - 18}"
+      fill="none" stroke="rgba(249, 115, 22, 0.45)" stroke-width="3" stroke-linecap="round"/>`)
+
+    // window (right)
+    const win = {x: splitX + 4, y: inner.y + 4, w: (inner.x + inner.w - splitX) - 8, h: inner.h - 8}
+    const sashW = win.w / n
+    for (let i = 0; i < n; i++) {
+      const hingeSide = i < (n / 2) ? "left" : "right"
+      base.push(addSash({
+        x: win.x + i * sashW,
+        y: win.y,
+        w: sashW,
+        h: win.h,
+        code: codes[i],
+        i,
+        total: n,
+        hingeSide
+      }))
+      if (i > 0) {
+        const lx = win.x + i * sashW
+        base.push(`<line x1="${lx}" y1="${win.y + 10}" x2="${lx}" y2="${win.y + win.h - 10}" stroke="rgba(45, 55, 72, 0.16)" stroke-width="4" stroke-linecap="round"/>`)
+      }
+    }
+  } else {
+    const sashW = inner.w / n
+    for (let i = 0; i < n; i++) {
+      const hingeSide = i < (n / 2) ? "left" : "right"
+      base.push(addSash({
+        x: inner.x + i * sashW,
+        y: inner.y,
+        w: sashW,
+        h: inner.h,
+        code: codes[i],
+        i,
+        total: n,
+        hingeSide
+      }))
+      if (i > 0) {
+        const lx = inner.x + i * sashW
+        base.push(`<line x1="${lx}" y1="${inner.y + 10}" x2="${lx}" y2="${inner.y + inner.h - 10}" stroke="rgba(45, 55, 72, 0.16)" stroke-width="4" stroke-linecap="round"/>`)
+      }
+    }
+  }
+
+  base.push(`</g>`)
+  base.push(`</svg>`)
+  return base.join("")
+}
+
 // когда DOM загружен
 document.addEventListener('DOMContentLoaded', () => {
   // удаление уведомлений по нажатию на кнопку .delete
@@ -32,6 +183,8 @@ Order = class Order {
     this.configuration = null
     // изображение
     this.image = null
+    // ключ для превью (0/1/2 по створкам)
+    this.previewKey = null
     // тип дома
     this.houseType = null
     // профиль
@@ -69,18 +222,10 @@ Order = class Order {
   updateImage() {
     // генерируем название изображения в зависимости от типа открытия створок
     let imageName = Object.values(this.configuration.sashes).reduce((imageName, sash) => {
-      switch (sash.openingType.name) {
-        case "Глухая":
-          return imageName + "0"
-        case "Поворотная":
-          return imageName + "1"
-        case "Поворотно-откидная":
-          return imageName + "2"
-        default:
-          return imageName + "0"
-      }
+      return imageName + openingTypeNameToCode(sash.openingType.name)
     }, "")
 
+    this.previewKey = imageName
     this.image = this.configuration.images[imageName]
   }
 
@@ -403,6 +548,27 @@ app = new Vue({
         this.ready = true
       });
     },
+    getConfigurationPreviewSvg(configuration) {
+      if (!configuration) return ""
+      return buildPreviewSvg({
+        type: configuration.type,
+        sashesCount: configuration.sashesCount,
+        sashCodes: "0".repeat(configuration.sashesCount || 1),
+        variant: "card"
+      })
+    },
+    getOrderPreviewSvg(order) {
+      if (!order || !order.configuration || !order.configuration.sashes) return ""
+      const codes = Object.values(order.configuration.sashes)
+        .map(x => openingTypeNameToCode(x && x.openingType ? x.openingType.name : null))
+        .join("")
+      return buildPreviewSvg({
+        type: order.configuration.type,
+        sashesCount: order.configuration.sashesCount,
+        sashCodes: codes,
+        variant: "main"
+      })
+    },
     // добавление заказа
     addOrder: function () {
       // если заказов нет
@@ -465,7 +631,7 @@ app = new Vue({
     },
     // отправка данных на почту
     send: function () {
-      $(".ivan-calc .notification")
+      $(".c__total .notification").closest(".column.is-full").remove()
 
       if ($(".ivan-calc input[name=name]").val() == "") {
         $(".ivan-calc input[name=name]").addClass("is-danger");
@@ -504,6 +670,8 @@ app = new Vue({
         } else {
           $(".c__total").append('<div class="column is-full"><div class="notification is-danger is-light"><button class="delete"></button>Произошла ошибка. Позвоните нам: <a href="tel:' + that.settings.companyPhone.replace(/[^0-9]/gim, "") + '">' + that.settings.companyPhone + '</a></div></div>');
         }
+      }).fail(function () {
+        $(".c__total").append('<div class="column is-full"><div class="notification is-danger is-light"><button class="delete"></button>Не удалось отправить заявку (сервер недоступен). Позвоните нам: <a href="tel:' + that.settings.companyPhone.replace(/[^0-9]/gim, "") + '">' + that.settings.companyPhone + '</a></div></div>');
       });
     }
   },

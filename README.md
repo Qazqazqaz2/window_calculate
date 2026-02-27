@@ -16,6 +16,26 @@ Frontend:
 Backend:
 - PHPMailer
 
+### Локальный запуск (frontend)
+Требования: Node.js 20+.
+
+```bash
+npm install
+npm run dev
+```
+
+Откроется статический сервер на `http://localhost:5173`.
+
+### Деплой на GitHub Pages (через Actions)
+В репозитории добавлен workflow `.github/workflows/deploy-pages.yml`, который:
+- устанавливает зависимости (`npm ci`)
+- собирает статический бандл в `dist/` (`npm run build`)
+- деплоит `dist/` в GitHub Pages
+
+Важно:
+- GitHub Pages **не выполняет PHP**, поэтому `assets/php/send.php` и `admin/` на Pages работать не будут (это нужно хостить отдельно на PHP-хостинге).
+- В настройках репозитория GitHub откройте **Settings → Pages** и выберите **Source: GitHub Actions**.
+
 ### Описание файлов
 [index.html](https://github.com/Ivankaz/kalkuljator-okon/blob/main/index.html) - страница калькулятора\
 [assets/js/main.js](https://github.com/Ivankaz/kalkuljator-okon/blob/main/assets/js/main.js) - основной скрипт (загрузка данных, расчет цен)\
